@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-py"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  clerkId  String  @unique
+  email    String? @unique
+  username String?
+
+  watchlist Watchlist[]
+  watched   WatchedMovie[]
+
+  preferences UserPreferences?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Watchlist {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  userId String @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id])
+
+  movieId String
+  title   String
+  poster  String?
+  year    Int?
+
+  addedAt DateTime @default(now())
+
+  @@unique([userId, movieId])
+}
+
+model WatchedMovie {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  userId String @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id])
+
+  movieId String
+  title   String
+  poster  String?
+  year    Int?
+
+  rating Float?
+  review String?
+
+  watchedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, movieId])
+}
+
+model MovieCache {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  movieId String @unique
+
+  title String
+  year  Int?
+
+  plot     String?
+  genre    String?
+  director String?
+  actors   String?
+
+  imdbRating   Float?
+  rottenRating Int?
+
+  poster String?
+
+  rawResponse Json?
+
+  cachedAt DateTime @default(now())
+}
+
+model UserPreferences {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  userId String @unique @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id])
+
+  favoriteGenres    String[]
+  favoriteActors    String[]
+  favoriteDirectors String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ChatMessage {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  conversationId String @db.ObjectId
+
+  userId String @db.ObjectId
+
+  role    String
+  content String
+
+  createdAt DateTime @default(now())
+}
+
+model Conversation {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  userId String @db.ObjectId
+
+  title String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
