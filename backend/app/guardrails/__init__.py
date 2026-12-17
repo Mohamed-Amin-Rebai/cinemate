@@ -13,6 +13,7 @@ agents need.
 """
 
 from .injection import input_guardrail
+from .model import log_model_response
 from .agent import (
     log_incoming_request,
     log_agent_response,
@@ -33,6 +34,7 @@ from .tools import (
 __all__ = [
     # model
     "input_guardrail",
+    "log_model_response",
     # agent
     "log_incoming_request",
     "log_agent_response",

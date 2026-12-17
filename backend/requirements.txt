@@ -1,23 +1,23 @@
-fastapi
-uvicorn[standard]
+fastapi==0.141.1
+uvicorn[standard]==0.53.0
 
 google-adk==2.8.0
-google-genai
+google-genai==2.24.0
 mcp==1.30.0
-google-api-core
+google-api-core==2.34.0
 opentelemetry-api==1.42.1
 
-uv
-prisma
-pymongo
+uv==0.12.15
+prisma==0.15.0
+pymongo==4.18.1
 
-python-dotenv
-pydantic
+python-dotenv==1.2.3
+pydantic==2.13.5
 
-httpx
+httpx==0.28.1
 
-pytest
-pytest-asyncio
+pytest==9.1.1
+pytest-asyncio==1.4.0
 
-svix
-pyjwt
+svix==2.5.0
+pyjwt==2.14.0

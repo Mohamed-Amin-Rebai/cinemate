@@ -32,11 +32,8 @@ export function removeFromWatchlist(
   getToken: GetToken,
   movieId: string,
 ) {
-  return apiFetch("/watchlist/", {
+  return apiFetch(`/watchlist/${movieId}`, {
     method: "DELETE",
-    body: JSON.stringify({
-      movie_id: movieId,
-    }),
     getToken,
   });
-}
+}

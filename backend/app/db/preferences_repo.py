@@ -1,5 +1,4 @@
 from prisma.models import UserPreferences
-
 from app.db.prisma import db
 
 
@@ -30,11 +29,17 @@ async def get_or_create_preferences(
     user_id: str,
 ) -> UserPreferences:
     preferences = await get_preferences(user_id)
-
     if preferences:
         return preferences
 
-    return await create_preferences(user_id)
+    try:
+        return await create_preferences(user_id)
+    except Exception:
+        # Concurrent create safety
+        existing = await get_preferences(user_id)
+        if existing:
+            return existing
+        raise
 
 
 async def update_preferences(
@@ -43,24 +48,29 @@ async def update_preferences(
     favorite_actors: list[str] | None = None,
     favorite_directors: list[str] | None = None,
 ) -> UserPreferences:
-    await get_or_create_preferences(user_id)
+    create_data = {
+        "userId": user_id,
+        "favoriteGenres": favorite_genres or [],
+        "favoriteActors": favorite_actors or [],
+        "favoriteDirectors": favorite_directors or [],
+    }
 
-    data = {}
-
+    update_data = {}
     if favorite_genres is not None:
-        data["favoriteGenres"] = favorite_genres
-
+        update_data["favoriteGenres"] = favorite_genres
     if favorite_actors is not None:
-        data["favoriteActors"] = favorite_actors
-
+        update_data["favoriteActors"] = favorite_actors
     if favorite_directors is not None:
-        data["favoriteDirectors"] = favorite_directors
+        update_data["favoriteDirectors"] = favorite_directors
 
-    return await db.userpreferences.update(
+    return await db.userpreferences.upsert(
         where={
             "userId": user_id,
         },
-        data=data,
+        data={
+            "create": create_data,
+            "update": update_data,
+        },
     )
 
 
@@ -69,16 +79,14 @@ async def add_favorite_genre(
     genre: str,
 ) -> UserPreferences:
     preferences = await get_or_create_preferences(user_id)
-
     genres = list(preferences.favoriteGenres)
-
     if genre not in genres:
         genres.append(genre)
-
-    return await update_preferences(
-        user_id=user_id,
-        favorite_genres=genres,
-    )
+        return await db.userpreferences.update(
+            where={"userId": user_id},
+            data={"favoriteGenres": genres},
+        )
+    return preferences
 
 
 async def add_favorite_actor(
@@ -86,16 +94,14 @@ async def add_favorite_actor(
     actor: str,
 ) -> UserPreferences:
     preferences = await get_or_create_preferences(user_id)
-
     actors = list(preferences.favoriteActors)
-
     if actor not in actors:
         actors.append(actor)
-
-    return await update_preferences(
-        user_id=user_id,
-        favorite_actors=actors,
-    )
+        return await db.userpreferences.update(
+            where={"userId": user_id},
+            data={"favoriteActors": actors},
+        )
+    return preferences
 
 
 async def add_favorite_director(
@@ -103,75 +109,65 @@ async def add_favorite_director(
     director: str,
 ) -> UserPreferences:
     preferences = await get_or_create_preferences(user_id)
-
     directors = list(preferences.favoriteDirectors)
-
     if director not in directors:
         directors.append(director)
+        return await db.userpreferences.update(
+            where={"userId": user_id},
+            data={"favoriteDirectors": directors},
+        )
+    return preferences
 
-    return await update_preferences(
-        user_id=user_id,
-        favorite_directors=directors,
-    )
 
 async def remove_favorite_genre(
     user_id: str,
     genre: str,
 ) -> UserPreferences:
     preferences = await get_or_create_preferences(user_id)
-
     genres = list(preferences.favoriteGenres)
-
     if genre in genres:
         genres.remove(genre)
+        return await db.userpreferences.update(
+            where={"userId": user_id},
+            data={"favoriteGenres": genres},
+        )
+    return preferences
 
-    return await update_preferences(
-        user_id=user_id,
-        favorite_genres=genres,
-    )
 
 async def remove_favorite_actor(
     user_id: str,
     actor: str,
 ) -> UserPreferences:
     preferences = await get_or_create_preferences(user_id)
-
     actors = list(preferences.favoriteActors)
-
     if actor in actors:
         actors.remove(actor)
+        return await db.userpreferences.update(
+            where={"userId": user_id},
+            data={"favoriteActors": actors},
+        )
+    return preferences
 
-    return await update_preferences(
-        user_id=user_id,
-        favorite_actors=actors,
-    )
 
 async def remove_favorite_director(
     user_id: str,
     director: str,
 ) -> UserPreferences:
     preferences = await get_or_create_preferences(user_id)
-
     directors = list(preferences.favoriteDirectors)
-
     if director in directors:
         directors.remove(director)
-
-    return await update_preferences(
-        user_id=user_id,
-        favorite_directors=directors,
-    )
+        return await db.userpreferences.update(
+            where={"userId": user_id},
+            data={"favoriteDirectors": directors},
+        )
+    return preferences
 
 
 async def clear_preferences(
     user_id: str,
 ) -> None:
-    preferences = await get_preferences(user_id)
-
-    if not preferences:
-        return
-
-    await db.userpreferences.delete(
+    await db.userpreferences.delete_many(
         where={
             "userId": user_id,
         }

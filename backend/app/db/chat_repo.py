@@ -23,12 +23,13 @@ async def get_messages(
     conversation_id: str,
     limit: int = 50,
 ) -> list[ChatMessage]:
-    return await db.chatmessage.find_many(
+    messages = await db.chatmessage.find_many(
         where={
             "conversationId": conversation_id,
         },
         order={
-            "createdAt": "asc",
+            "createdAt": "desc",
         },
         take=limit,
     )
+    return list(reversed(messages))

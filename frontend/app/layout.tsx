@@ -20,14 +20,22 @@ export const metadata: Metadata = {
   description: "AI-powered movie intelligence platform",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <ClerkProvider>
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      suppressHydrationWarning
     >
-      <body className="flex min-h-screen flex-col bg-neutral-950 text-neutral-100">
+      <body
+        className="flex min-h-screen flex-col bg-neutral-950 text-neutral-100"
+        suppressHydrationWarning
+      >
         <Header />
         {children}
         <Toaster

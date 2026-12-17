@@ -113,7 +113,7 @@ export default function ProfilePage() {
       console.error(error);
       toast.error("Failed to remove actor");
     }
-    
+
   };
 
   const handleRemoveDirector = async (directorToRemove: string) => {
@@ -149,6 +149,7 @@ export default function ProfilePage() {
                 borderRadius: "0.75rem",
                 fontFamily: "inherit",
               },
+
               elements: {
                 rootBox: "w-full",
                 card: "bg-neutral-900/70 backdrop-blur-md border border-neutral-800 shadow-2xl shadow-black/40 rounded-2xl",

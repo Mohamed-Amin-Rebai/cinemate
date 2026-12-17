@@ -29,9 +29,8 @@ export function removeGenre(
   getToken: GetToken,
   genre: string,
 ) {
-  return apiFetch("/preferences/genre", {
+  return apiFetch(`/preferences/genre/${encodeURIComponent(genre)}`, {
     method: "DELETE",
-    body: JSON.stringify({ genre }),
     getToken,
   });
 }
@@ -51,9 +50,8 @@ export function removeActor(
   getToken: GetToken,
   actor: string,
 ) {
-  return apiFetch("/preferences/actor", {
+  return apiFetch(`/preferences/actor/${encodeURIComponent(actor)}`, {
     method: "DELETE",
-    body: JSON.stringify({ actor }),
     getToken,
   });
 }
@@ -73,9 +71,8 @@ export function removeDirector(
   getToken: GetToken,
   director: string,
 ) {
-  return apiFetch("/preferences/director", {
+  return apiFetch(`/preferences/director/${encodeURIComponent(director)}`, {
     method: "DELETE",
-    body: JSON.stringify({ director }),
     getToken,
   });
-}
+}

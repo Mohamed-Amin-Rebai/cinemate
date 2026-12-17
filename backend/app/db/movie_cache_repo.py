@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from prisma.models import MovieCache
 
 from app.db.prisma import db
@@ -26,21 +28,32 @@ async def save_movie(
     poster: str | None = None,
     raw_response: dict | None = None,
 ) -> MovieCache:
-    return await db.moviecache.create(
-        data={
+    create_data = {
+        "movieId": movie_id,
+        "title": title,
+        "year": year,
+        "plot": plot,
+        "genre": genre,
+        "director": director,
+        "actors": actors,
+        "imdbRating": imdb_rating,
+        "rottenRating": rotten_rating,
+        "poster": poster,
+        "rawResponse": raw_response,
+    }
+    update_data = {k: v for k, v in create_data.items() if v is not None and k != "movieId"}
+    update_data["cachedAt"] = datetime.now(timezone.utc)
+
+    return await db.moviecache.upsert(
+        where={
             "movieId": movie_id,
-            "title": title,
-            "year": year,
-            "plot": plot,
-            "genre": genre,
-            "director": director,
-            "actors": actors,
-            "imdbRating": imdb_rating,
-            "rottenRating": rotten_rating,
-            "poster": poster,
-            "rawResponse": raw_response,
-        }
+        },
+        data={
+            "create": create_data,
+            "update": update_data,
+        },
     )
+
 
 
 async def update_movie(

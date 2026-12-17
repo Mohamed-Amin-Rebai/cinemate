@@ -11,11 +11,12 @@ model User {
   id String @id @default(auto()) @map("_id") @db.ObjectId
 
   clerkId  String  @unique
-  email    String? @unique
+  email    String?
   username String?
 
-  watchlist Watchlist[]
-  watched   WatchedMovie[]
+  watchlist     Watchlist[]
+  watched       WatchedMovie[]
+  conversations Conversation[]
 
   preferences UserPreferences?
 
@@ -81,6 +82,8 @@ model MovieCache {
   rawResponse Json?
 
   cachedAt DateTime @default(now())
+
+  @@index([title])
 }
 
 model UserPreferences {
@@ -100,7 +103,8 @@ model UserPreferences {
 model ChatMessage {
   id String @id @default(auto()) @map("_id") @db.ObjectId
 
-  conversationId String @db.ObjectId
+  conversationId String       @db.ObjectId
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
 
   userId String @db.ObjectId
 
@@ -108,15 +112,23 @@ model ChatMessage {
   content String
 
   createdAt DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([userId])
 }
 
 model Conversation {
   id String @id @default(auto()) @map("_id") @db.ObjectId
 
   userId String @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id])
 
-  title String?
+  title    String?
+  messages ChatMessage[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([userId, updatedAt])
 }
+

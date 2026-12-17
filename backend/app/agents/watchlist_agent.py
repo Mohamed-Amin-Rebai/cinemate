@@ -26,11 +26,7 @@ Supported actions:
 
 Use the manage_watchlist tool for every watchlist operation.
 
-Current user id is available as {user_id}.
-Always pass user_id when calling manage_watchlist.
-
 Required parameters:
-- user_id
 - action = 'add', 'remove', or 'list'
 - title (required for add/remove; ignored for list)
 - movie_id (optional; resolved from title if omitted)
@@ -49,8 +45,8 @@ Keep responses short and helpful.
     tools=[watchlist_tools.manage_watchlist],
     before_tool_callback=watchlist_tool_guardrail,
     after_tool_callback=watchlist_after_tool,
+    output_key="last_watchlist_action",
     generate_content_config=types.GenerateContentConfig(
-        temperature=0.1,
         max_output_tokens=512,
     ),
 )

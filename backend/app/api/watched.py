@@ -4,10 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from prisma.models import User
 
 from app.auth.clerk import get_current_user
-from app.schemas.watched import (
-    AddWatchedRequest,
-    RemoveWatchedRequest,
-)
+from app.schemas.watched import AddWatchedRequest
 from app.services.watched_service import (
     add_to_watched,
     remove_from_watched,
@@ -60,23 +57,21 @@ async def add_watched_movie(
         )
 
 
-@router.delete("/")
-async def remove_watched_movie(
-    payload: RemoveWatchedRequest,
+@router.delete("/{movie_id}")
+async def remove_watched_movie_by_id(
+    movie_id: str,
     user: User = Depends(get_current_user),
 ):
     try:
         await remove_from_watched(
             user_id=user.id,
-            movie_id=payload.movie_id,
+            movie_id=movie_id,
         )
-
         return {
             "message": "Movie removed from watched list.",
         }
-
     except ValueError as e:
         raise HTTPException(
             status_code=400,
             detail=str(e),
-        )
+        )

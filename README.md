@@ -4,26 +4,33 @@
 
 CineMate is a full-stack application that combines a multi-agent AI system with
 a persistent personal movie library. Ask for recommendations, get detailed
-reviews, manage your watchlist and watched history — all through a conversational
-interface powered by a team of specialized AI agents.
+reviews, compare titles, and manage your watchlist and watched history — all
+through a streaming conversational interface powered by specialized AI agents.
 
 ---
 
 ## ✨ Features
 
-- **Conversational AI** — Chat with a multi-agent system that routes queries to
-  the right specialist (recommender, critic, watchlist manager, watched manager)
-- **Personalized recommendations** — Grounded in your actual taste profile,
-  favorite genres/actors/directors, watch history, and current watchlist
-- **Sourced reviews** — Fetches real review content from the web via MCP; never
-  invents ratings
-- **Persistent chat memory** — Conversations survive server restarts; history is
-  replayed from MongoDB into the agent session on reconnect
-- **Watchlist & watched tracking** — Add, remove, and browse via chat or UI
-- **Secure auth** — Clerk-issued JWTs verified on every backend request
-- **Prompt-injection guardrails** — Multi-layer filtering at model and tool level
-- **Modern dark UI** — Consistent design system with skeletons, toasts, and
-  modal dialogs
+- **Multi-agent orchestration** — `CineMateDirector` routes requests to
+  specialist agents (`RecommenderAgent`, `CriticAgent`, `WatchlistAgent`,
+  `WatchedAgent`) with shared `session.state` (`output_key`).
+- **Token-by-token SSE streaming** — Live streaming responses via Google ADK
+  `RunConfig(streaming_mode=StreamingMode.SSE)`.
+- **Personalized recommendations** — Grounded in your taste profile (favorite
+  genres, actors, directors), watched history, and watchlist using TMDb
+  similar/discover/trending endpoints; automatically excludes seen/saved titles.
+- **Sourced reviews & comparisons** — Pulls verified TMDb ratings, metadata, and
+  audience reviews; never invents ratings or cast details.
+- **Durable chat memory** — Conversations are persisted in MongoDB and
+  rehydrated (up to the last 40 messages) into ADK sessions across restarts.
+- **Watchlist & watched tracking** — Manage movies via chat or dedicated UI
+  pages, backed by MongoDB Atlas & Prisma.
+- **Secure auth & webhooks** — Clerk JWT verification (`CLERK_JWT_KEY` / JWKS,
+  `iss` + `azp` enforcement), `ToolContext.state["user_id"]` isolation, Svix
+  webhook verification (`user.created`, `user.updated`, `user.deleted`), and
+  sliding-window rate limiting.
+- **Multi-layer guardrails** — Prompt-injection filtering on user input and
+  external tool outputs, tool input validation, and response truncation.
 
 ---
 
@@ -37,26 +44,26 @@ interface powered by a team of specialized AI agents.
                                  ▼
               ┌────────────────────────────────────┐
               │           FRONTEND                 │
-              │  Next.js 16 · React 19 · Tailwind  │
-              │  Clerk auth · Sonner toasts        │
+              │  Next.js 16 · React 19 · TS        │
+              │  Tailwind CSS v4 · Clerk auth      │
               └──────────────┬─────────────────────┘
-                             │  Bearer JWT
+                             │  Authorization: Bearer <jwt>
                              ▼
               ┌────────────────────────────────────┐
               │            BACKEND                 │
               │  FastAPI · Prisma · Google ADK     │
               │                                    │
               │  ┌──────────────────────────────┐  │
-              │  │     Multi-Agent System       │  │
-              │  │  ┌──────────┐ ┌──────────┐   │  │
-              │  │  │Recommender│ │ Critic   │   │  │
-              │  │  └──────────┘ └──────────┘   │  │
-              │  │  ┌──────────┐ ┌──────────┐   │  │
-              │  │  │Watchlist │ │ Watched  │   │  │
-              │  │  └──────────┘ └──────────┘   │  │
-              │  └──────────────┬───────────────┘  │
-              │                 │                  │
-              │      Gemini · TMDb · MCP Fetch     │
+              │  │  CineMateDirector (root)     │  │
+              │  │  ┌───────────┐ ┌──────────┐  │  │
+              │  │  │Recommender│ │  Critic  │  │  │
+              │  │  └───────────┘ └──────────┘  │  │
+              │  │  ┌───────────┐ ┌──────────┐  │  │
+              │  │  │ Watchlist │ │ Watched  │  │  │
+              │  │  └───────────┘ └──────────┘  │  │
+              │  └──────────────────────────────┘  │
+              │                                    │
+              │        Gemini API · TMDb API       │
               └──────────────┬─────────────────────┘
                              │
                              ▼
@@ -74,99 +81,89 @@ interface powered by a team of specialized AI agents.
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS v4 |
-| Auth | Clerk (JWT sessions + webhooks) |
-| Backend | FastAPI, Python 3.12, Uvicorn |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS v4, Vitest |
+| Auth | Clerk (JWT sessions + Svix-verified webhooks) |
+| Backend | FastAPI, Python 3.12, Uvicorn, Pytest |
 | AI Framework | Google Agent Development Kit (ADK) |
-| LLM | Google Gemini (`gemini-3.5-flash-lite`) |
-| ORM | Prisma (Python client) |
-| Database | MongoDB Atlas |
-| External APIs | TMDb (movie metadata), MCP `mcp-server-fetch` (web content) |
-
+| LLM | Google Gemini (configured via `GEMINI_MODEL` in `.env`) |
+| ORM & Database | Prisma (Python client) + MongoDB Atlas |
+| Movie Data | TMDb v3 API (metadata, ratings, reviews, discover, similar) |
 
 ---
 
+## 🚀 Quick Start
+
+See [backend/README.md](./backend/README.md) and
+[frontend/README.md](./frontend/README.md) for full environment variable tables
+and setup details.
+
+```bash
+# 1. Backend
+cd backend
+python -m venv venv
+venv\Scripts\activate            # Windows (or: source venv/bin/activate)
+pip install -r requirements.txt
+prisma generate
+# Create .env with DATABASE_URL, CLERK_*, TMDB_*, GOOGLE_API_KEY, GEMINI_MODEL
+uvicorn app.main:app --reload --port 8000
+
+# 2. Frontend (in a second terminal)
+cd frontend
+npm install
+# Create .env.local with NEXT_PUBLIC_API_URL and NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+npm run dev
+```
+
+### Running Tests
+
+```bash
+# Backend
+cd backend && pytest -v
+
+# Frontend
+cd frontend && npm test
+```
+
+---
 
 ## 📁 Project Structure
 
 ```
-cinemate/
-├── backend/                FastAPI + agents + Prisma
+cinemateai/
+├── backend/                FastAPI + Google ADK + Prisma
 │   ├── app/
-│   │   ├── adk/            ADK runner + session
-│   │   ├── agents/         Multi-agent system
-│   │   ├── api/            HTTP routes
-│   │   ├── auth/           Clerk JWT verification
-│   │   ├── db/             Repositories (Prisma)
-│   │   ├── guardrails/     Safety callbacks
-│   │   ├── schemas/        Pydantic request/response
-│   │   ├── services/       Business logic
+│   │   ├── adk/            ADK runner, session manager, history rehydration
+│   │   ├── agents/         Multi-agent system (root + 4 specialists)
+│   │   ├── api/            HTTP route handlers (chat, lists, preferences, webhooks)
+│   │   ├── auth/           Clerk JWT verification (CLERK_JWT_KEY / JWKS)
+│   │   ├── db/             Prisma repositories
+│   │   ├── guardrails/     Safety callbacks (injection, tool, model, agent)
+│   │   ├── middleware/     Sliding-window rate limiter
+│   │   ├── schemas/        Pydantic request/response schemas
+│   │   ├── services/       Business logic + TMDb integration
 │   │   ├── tools/          ADK tool definitions
-│   │   ├── main.py
-│   │   └── models.py
-│   ├── prisma/
-│   │   └── schema.prisma
+│   │   ├── config.py       Centralized Pydantic Settings
+│   │   ├── main.py         FastAPI app, health probes, CORS, lifespan
+│   │   └── models.py       Domain models
+│   ├── prisma/schema.prisma
+│   ├── tests/
 │   └── requirements.txt
 │
-├── frontend/               Next.js app
-│   ├── app/
-│   │   ├── (protected)/    Auth-gated routes
-│   │   ├── sign-in/
-│   │   ├── sign-up/
-│   │   ├── layout.tsx
-│   │   └── page.tsx
-│   ├── components/
-│   │   ├── chat/           Chat UI
-│   │   └── header.tsx
-│   ├── lib/                API client + typed wrappers
-│   └── package.json
+└── frontend/               Next.js 16 app
+    ├── app/
+    │   ├── (protected)/    Auth-gated routes (home, watchlist, watched, profile)
+    │   ├── sign-in/        Clerk sign-in page
+    │   ├── sign-up/        Clerk sign-up page
+    │   ├── layout.tsx
+    │   └── page.tsx        Landing page
+    ├── components/         Header + chat UI components
+    └── lib/                Typed API clients, SSE streaming, Vitest tests
 ```
-
----
-
-## 🔐 Authentication Flow
-
-1. User signs in via Clerk on the frontend
-2. Frontend obtains a short-lived Clerk session JWT
-3. Every API request includes `Authorization: Bearer <jwt>`
-4. Backend verifies the JWT against Clerk's JWKS
-5. User is looked up (or created) in MongoDB by `clerkId`
-6. All subsequent operations use that MongoDB user id
-
-The client **never** sends a `user_id` — the backend derives it from the token.
-This eliminates an entire class of impersonation vulnerabilities.
-
----
-
-## 🤖 Multi-Agent System
-
-| Agent | Responsibility |
-|---|---|
-| **CineMateDirector** (root) | Routes queries to the right specialist |
-| **RecommenderAgent** | Suggestions grounded in user taste + TMDb similarity |
-| **CriticAgent** | Reviews, ratings, comparisons — fetches real sources via MCP |
-| **WatchlistAgent** | Manages the user's watchlist |
-| **WatchedAgent** | Manages the user's watched history |
-
-Agents share a `session.state` but have isolated tool access. Every tool call is
-validated by a `before_tool_callback`; every result is sanitized by an
-`after_tool_callback`.
-
----
-
-## 🛡️ Guardrails
-
-| Layer | Location | What it does |
-|---|---|---|
-| Model | `before_model_callback` | Regex-based prompt-injection filter |
-| Tool | `before_tool_callback` | Validates `user_id`, normalizes `title`, length limits |
-| Tool | `after_tool_callback` | Truncates oversized MCP fetch responses |
-| Agent | `before_agent_callback` | Request logging |
-
-See `backend/app/guardrails/` for implementation.
 
 ---
 
 ## 📄 License
 
-Private project. All rights reserved.
+Open source under the [MIT License](./LICENSE).
+
+**Author:** Mohamed Amin Rebai

@@ -1,5 +1,5 @@
 from prisma.models import WatchedMovie
-
+from prisma.errors import UniqueViolationError
 from app.db.prisma import db
 
 
@@ -12,39 +12,33 @@ async def add_movie(
     rating: float | None = None,
     review: str | None = None,
 ) -> WatchedMovie:
-    if await exists(user_id, movie_id):
-        raise ValueError(f"Movie with ID {movie_id} already exists in the watched list.")
-    
-    return await db.watchedmovie.create(
-        data={
-            "userId": user_id,
-            "movieId": movie_id,
-            "title": title,
-            "poster": poster,
-            "year": year,
-            "rating": rating,
-            "review": review,
-        }
-    )
+    try:
+        return await db.watchedmovie.create(
+            data={
+                "userId": user_id,
+                "movieId": movie_id,
+                "title": title,
+                "poster": poster,
+                "year": year,
+                "rating": rating,
+                "review": review,
+            }
+        )
+    except UniqueViolationError:
+        raise ValueError(f"Movie '{title}' is already in your watched list.")
 
 
 async def remove_movie(
     user_id: str,
     movie_id: str,
-) -> None:
-    movie = await db.watchedmovie.find_first(
+) -> bool:
+    count = await db.watchedmovie.delete_many(
         where={
             "userId": user_id,
             "movieId": movie_id,
         }
     )
-
-    if movie:
-        await db.watchedmovie.delete(
-            where={
-                "id": movie.id,
-            }
-        )
+    return count > 0
 
 
 async def list_movies(
@@ -53,11 +47,13 @@ async def list_movies(
     return await db.watchedmovie.find_many(
         where={
             "userId": user_id,
-        }
+        },
+        order={
+            "createdAt": "desc",
+        },
     )
-        
-        
-        
+
+
 async def exists(
     user_id: str,
     movie_id: str,
@@ -68,5 +64,4 @@ async def exists(
             "movieId": movie_id,
         }
     )
-
     return movie is not None

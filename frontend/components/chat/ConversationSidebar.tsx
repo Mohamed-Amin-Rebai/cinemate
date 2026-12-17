@@ -7,6 +7,7 @@ export function ConversationSidebar({
   currentConversationId,
   onSelect,
   onRename,
+  onDelete,
   onNewChat,
 }: {
   conversations: Conversation[];
@@ -16,6 +17,7 @@ export function ConversationSidebar({
     conversationId: string,
     currentTitle: string,
   ) => void;
+  onDelete?: (conversationId: string) => void;
   onNewChat: () => void;
 }) {
   return (
@@ -58,25 +60,55 @@ export function ConversationSidebar({
                 {conversation.title}
               </button>
 
-              <button
-                onClick={() => onRename(conversation.conversation_id, conversation.title)}
-                className="rounded p-1 text-neutral-500 opacity-0 transition-all hover:bg-neutral-700 hover:text-white group-hover:opacity-100"
-                aria-label="Rename conversation"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+              <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                <button
+                  onClick={() => onRename(conversation.conversation_id, conversation.title)}
+                  className="rounded p-1 text-neutral-400 hover:bg-neutral-700 hover:text-white"
+                  title="Rename"
+                  aria-label="Rename conversation"
                 >
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                </svg>
-              </button>
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M12 20h9" />
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                  </svg>
+                </button>
+
+                {onDelete && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(conversation.conversation_id);
+                    }}
+                    className="rounded p-1 text-neutral-400 hover:bg-red-500/20 hover:text-red-400"
+                    title="Delete"
+                    aria-label="Delete conversation"
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M3 6h18" />
+                      <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                    </svg>
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}

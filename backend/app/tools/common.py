@@ -13,6 +13,7 @@ async def resolve_movie(title: str) -> dict:
     """
     return await _resolve_movie(title)
 
+
 async def _resolve_tool_movie(
     movie_id: str,
     title: str,
@@ -32,4 +33,3 @@ async def _resolve_tool_movie(
         }
 
     return await _resolve_movie(title)
-          

@@ -1,5 +1,5 @@
 from prisma.models import Watchlist
-
+from prisma.errors import UniqueViolationError
 from app.db.prisma import db
 
 
@@ -10,37 +10,31 @@ async def add_movie(
     poster: str | None = None,
     year: int | None = None,
 ) -> Watchlist:
-    if await exists(user_id, movie_id):
-        raise ValueError(f"Movie with ID {movie_id} already exists in the watchlist.")
-    
-    return await db.watchlist.create(
-        data={
-            "userId": user_id,
-            "movieId": movie_id,
-            "title": title,
-            "poster": poster,
-            "year": year,
-        }
-    )
+    try:
+        return await db.watchlist.create(
+            data={
+                "userId": user_id,
+                "movieId": movie_id,
+                "title": title,
+                "poster": poster,
+                "year": year,
+            }
+        )
+    except UniqueViolationError:
+        raise ValueError(f"Movie '{title}' is already in your watchlist.")
 
 
 async def remove_movie(
     user_id: str,
     movie_id: str,
-) -> None:
-    movie = await db.watchlist.find_first(
+) -> bool:
+    count = await db.watchlist.delete_many(
         where={
             "userId": user_id,
             "movieId": movie_id,
         }
     )
-
-    if movie:
-        await db.watchlist.delete(
-            where={
-                "id": movie.id,
-            }
-        )
+    return count > 0
 
 
 async def list_movies(
@@ -49,11 +43,13 @@ async def list_movies(
     return await db.watchlist.find_many(
         where={
             "userId": user_id,
-        }
+        },
+        order={
+            "addedAt": "desc",
+        },
     )
-        
-        
-        
+
+
 async def exists(
     user_id: str,
     movie_id: str,
@@ -64,5 +60,4 @@ async def exists(
             "movieId": movie_id,
         }
     )
-
     return movie is not None

@@ -73,3 +73,21 @@ async def get_or_create_user(
         return await get_user_by_clerk_id(
             clerk_id=clerk_id,
         )
+
+
+async def delete_user_by_clerk_id(clerk_id: str) -> bool:
+    """
+    Delete a user and all of their associated records (messages, conversations,
+    watchlist, watched movies, preferences) by Clerk ID.
+    """
+    user = await get_user_by_clerk_id(clerk_id=clerk_id)
+    if not user:
+        return False
+
+    await db.chatmessage.delete_many(where={"userId": user.id})
+    await db.conversation.delete_many(where={"userId": user.id})
+    await db.watchlist.delete_many(where={"userId": user.id})
+    await db.watchedmovie.delete_many(where={"userId": user.id})
+    await db.userpreferences.delete_many(where={"userId": user.id})
+    await db.user.delete(where={"id": user.id})
+    return True

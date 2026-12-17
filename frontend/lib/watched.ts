@@ -16,14 +16,12 @@ export function removeFromWatched(
   getToken: GetToken,
   movieId: string,
 ) {
-  return apiFetch("/watched/", {
+  return apiFetch(`/watched/${movieId}`, {
     method: "DELETE",
-    body: JSON.stringify({
-      movie_id: movieId,
-    }),
     getToken,
   });
 }
+
 
 export function addToWatched(
   getToken: GetToken,

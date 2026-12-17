@@ -101,3 +101,20 @@ async def get_conversation_messages(
         }
         for m in messages
     ]
+
+
+@router.delete("/{conversation_id}")
+async def delete_conversation_route(
+    conversation_id: str,
+    user: User = Depends(get_current_user),
+):
+    existing = await get_conversation_by_id(conversation_id)
+    _assert_owner(existing, user)
+
+    from app.services.conversation_service import remove_conversation
+    await remove_conversation(conversation_id)
+
+    return {
+        "message": "Conversation deleted successfully.",
+        "conversation_id": conversation_id,
+    }

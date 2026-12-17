@@ -34,5 +34,6 @@ async def add_assistant_message(
 
 async def get_chat_history(
     conversation_id: str,
+    limit: int = 50,
 ):
-    return await get_messages(conversation_id)
+    return await get_messages(conversation_id, limit=limit)

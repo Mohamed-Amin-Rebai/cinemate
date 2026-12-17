@@ -71,3 +71,16 @@ export function renameConversation(
     },
   );
 }
+
+export function deleteConversation(
+  getToken: GetToken,
+  conversation_id: string,
+) {
+  return apiFetch(
+    `/conversations/${conversation_id}`,
+    {
+      method: "DELETE",
+      getToken,
+    },
+  );
+}

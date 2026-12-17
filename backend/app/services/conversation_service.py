@@ -3,6 +3,7 @@ from app.db.conversation_repo import (
     get_conversation,
     list_conversations,
     rename_conversation,
+    delete_conversation,
 )
 
 
@@ -49,3 +50,9 @@ async def update_conversation_title(
         conversation_id,
         title,
     )
+
+
+async def remove_conversation(
+    conversation_id: str,
+):
+    return await delete_conversation(conversation_id)

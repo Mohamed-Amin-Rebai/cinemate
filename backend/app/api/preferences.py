@@ -108,6 +108,21 @@ async def add_director(
         "preferences": preferences,
     }
     
+@router.delete("/genre/{genre}")
+async def remove_genre_path_route(
+    genre: str,
+    user: User = Depends(get_current_user),
+):
+    preferences = await remove_favorite_genre(
+        user_id=user.id,
+        genre=genre,
+    )
+    return {
+        "message": f"Genre '{genre}' removed.",
+        "preferences": preferences,
+    }
+
+
 @router.delete("/genre")
 async def remove_genre_route(
     payload: AddGenreRequest,
@@ -121,6 +136,22 @@ async def remove_genre_route(
         "message": f"Genre '{payload.genre}' removed.",
         "preferences": preferences,
     }
+
+
+@router.delete("/actor/{actor}")
+async def remove_actor_path_route(
+    actor: str,
+    user: User = Depends(get_current_user),
+):
+    preferences = await remove_favorite_actor(
+        user_id=user.id,
+        actor=actor,
+    )
+    return {
+        "message": f"Actor '{actor}' removed.",
+        "preferences": preferences,
+    }
+
 
 @router.delete("/actor")
 async def remove_actor_route(
@@ -136,6 +167,22 @@ async def remove_actor_route(
         "preferences": preferences,
     }
 
+
+@router.delete("/director/{director}")
+async def remove_director_path_route(
+    director: str,
+    user: User = Depends(get_current_user),
+):
+    preferences = await remove_favorite_director(
+        user_id=user.id,
+        director=director,
+    )
+    return {
+        "message": f"Director '{director}' removed.",
+        "preferences": preferences,
+    }
+
+
 @router.delete("/director")
 async def remove_director_route(
     payload: AddDirectorRequest,
@@ -148,4 +195,4 @@ async def remove_director_route(
     return {
         "message": f"Director '{payload.director}' removed.",
         "preferences": preferences,
-    }
+    }

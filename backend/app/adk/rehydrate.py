@@ -6,6 +6,7 @@ retains context after server restarts (InMemorySessionService is ephemeral).
 import logging
 
 from google.adk.events import Event
+from google.adk.sessions import Session
 from google.genai import types
 
 from app.adk.session import session_service
@@ -14,15 +15,17 @@ from app.services.chat_service import get_chat_history
 logger = logging.getLogger(__name__)
 
 APP_NAME = "cinemate"
+REHYDRATE_MESSAGE_LIMIT = 40
 
 
 async def rehydrate_session(
     conversation_id: str,
     user_id: str,
-) -> None:
+    limit: int = REHYDRATE_MESSAGE_LIMIT,
+) -> Session:
     """
-    Create an ADK session for `conversation_id` and replay all prior
-    Mongo messages into it so the agent sees the full history.
+    Create an ADK session for `conversation_id` and replay up to the last
+    `limit` Mongo messages into it so the agent retains recent context.
     """
     session = await session_service.create_session(
         app_name=APP_NAME,
@@ -31,20 +34,24 @@ async def rehydrate_session(
         state={"user_id": user_id},
     )
 
-    history = await get_chat_history(conversation_id)
+    history = await get_chat_history(conversation_id, limit=limit)
 
     if not history:
-        return
+        return session
+
+    if len(history) > limit:
+        history = history[-limit:]
 
     for msg in history:
         if not msg.content:
             continue
 
         try:
+            gemini_role = "model" if msg.role == "assistant" else "user"
             event = Event(
-                author=msg.role,  # "user" or "assistant"
+                author=gemini_role,
                 content=types.Content(
-                    role=msg.role,
+                    role=gemini_role,
                     parts=[types.Part(text=msg.content)],
                 ),
             )
@@ -54,3 +61,5 @@ async def rehydrate_session(
                 "Failed to replay message into session %s",
                 conversation_id,
             )
+
+    return session

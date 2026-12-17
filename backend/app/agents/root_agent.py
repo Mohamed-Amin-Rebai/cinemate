@@ -8,7 +8,9 @@ from .toolsets import MODEL
 
 from app.guardrails import (
     input_guardrail,
+    log_agent_response,
     log_incoming_request,
+    log_model_response,
 )
 
 
@@ -55,5 +57,7 @@ If the query is unrelated to movies/TV, politely redirect.
 """,
     sub_agents=[critic_agent, recommender_agent, watchlist_agent, watched_agent],
     before_agent_callback=log_incoming_request,
+    after_agent_callback=log_agent_response,
     before_model_callback=input_guardrail,
+    after_model_callback=log_model_response,
 )

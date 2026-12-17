@@ -27,6 +27,7 @@ async def get_conversation(
 
 async def list_conversations(
     user_id: str,
+    limit: int = 50,
 ) -> list[Conversation]:
     return await db.conversation.find_many(
         where={
@@ -35,7 +36,7 @@ async def list_conversations(
         order={
             "updatedAt": "desc",
         },
-        take=10,
+        take=limit,
     )
 
 
@@ -51,3 +52,19 @@ async def rename_conversation(
             "title": title,
         },
     )
+
+
+async def delete_conversation(
+    conversation_id: str,
+) -> bool:
+    await db.chatmessage.delete_many(
+        where={
+            "conversationId": conversation_id,
+        }
+    )
+    result = await db.conversation.delete(
+        where={
+            "id": conversation_id,
+        }
+    )
+    return result is not None

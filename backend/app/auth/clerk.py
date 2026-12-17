@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from functools import lru_cache
 from typing import Any
 
@@ -10,31 +9,17 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from prisma.models import User
 
+from app.config import get_settings
 from app.services.user_service import ensure_user
-
-
-# ---------------------------------------------------------------------------
-# Config
-# ---------------------------------------------------------------------------
-
-CLERK_ISSUER = os.environ["CLERK_ISSUER"].rstrip("/")
-CLERK_JWKS_URL = f"{CLERK_ISSUER}/.well-known/jwks.json"
-
-# Optional: comma-separated list of allowed `azp` values (your frontend origins)
-# If unset, we skip the azp check.
-_azp_env = os.environ.get("CLERK_AUTHORIZED_PARTIES", "")
-CLERK_AUTHORIZED_PARTIES = {
-    origin.strip() for origin in _azp_env.split(",") if origin.strip()
-}
-
 
 # ---------------------------------------------------------------------------
 # JWKS client (cached — PyJWKClient handles key caching internally)
 # ---------------------------------------------------------------------------
 
-@lru_cache(maxsize=1)
-def _jwks_client() -> PyJWKClient:
-    return PyJWKClient(CLERK_JWKS_URL)
+@lru_cache(maxsize=4)
+def _jwks_client(jwks_url: str) -> PyJWKClient:
+    return PyJWKClient(jwks_url)
+
 
 
 # ---------------------------------------------------------------------------
@@ -62,32 +47,52 @@ def _verify_token(token: str) -> dict[str, Any]:
 
     Raises HTTPException(401) if the token is invalid.
     """
+    settings = get_settings()
+    clerk_issuer = settings.clerk_issuer
+    clerk_jwt_key = settings.clerk_jwt_key
+
+    if not clerk_issuer:
+        raise RuntimeError("CLERK_ISSUER is not set in environment.")
+
     try:
-        signing_key = _jwks_client().get_signing_key_from_jwt(token).key
+        if clerk_jwt_key:
+            signing_key = clerk_jwt_key
+        else:
+            jwks_url = f"{clerk_issuer}/.well-known/jwks.json"
+            signing_key = _jwks_client(jwks_url).get_signing_key_from_jwt(token).key
+
+        decode_kwargs: dict[str, Any] = {
+            "algorithms": ["RS256"],
+            "leeway": 10,
+            "issuer": clerk_issuer,
+            "options": {
+                "verify_signature": True,
+                "verify_exp": True,
+                "verify_nbf": True,
+                "verify_iat": True,
+                "verify_iss": True,
+                # Clerk does not always set `aud`, so don't require it.
+                "verify_aud": False,
+                "require": ["sub", "exp"],
+            },
+        }
 
         claims = jwt.decode(
             token,
             signing_key,
-            algorithms=["RS256"],
-            issuer=CLERK_ISSUER,
-            options={
-                "verify_signature": True,
-                "verify_exp": True,
-                "verify_iss": True,
-                # Clerk does not always set `aud`, so don't require it.
-                "verify_aud": False,
-                "require": ["sub", "exp", "iss"],
-            },
+            **decode_kwargs,
         )
+
     except jwt.ExpiredSignatureError:
         raise _unauthorized("Token has expired.")
     except jwt.InvalidTokenError as e:
         raise _unauthorized(f"Invalid token: {e}")
 
-    # Optional azp check (recommended for browser apps)
-    if CLERK_AUTHORIZED_PARTIES:
+    # Authorized party check: when configured, require a matching `azp` claim.
+    authorized_parties = settings.clerk_authorized_parties
+    if authorized_parties:
         azp = claims.get("azp")
-        if azp and azp not in CLERK_AUTHORIZED_PARTIES:
+        if not azp or azp not in authorized_parties:
             raise _unauthorized("Token issued to an unauthorized party.")
 
     return claims
@@ -113,8 +118,11 @@ async def get_current_user(
     email: str | None = claims.get("email")
     username: str | None = claims.get("username")
 
-    return await ensure_user(
+    user = await ensure_user(
         clerk_id=clerk_id,
         email=email,
         username=username,
     )
+    if not user:
+        raise _unauthorized("User could not be provisioned or found.")
+    return user

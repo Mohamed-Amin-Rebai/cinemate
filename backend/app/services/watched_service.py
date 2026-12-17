@@ -17,16 +17,6 @@ async def add_to_watched(
     rating: float | None = None,
     review: str | None = None,
 ) -> WatchedMovie:
-    movie_exists = await exists(
-        user_id=user_id,
-        movie_id=movie_id,
-    )
-
-    if movie_exists:
-        raise ValueError(
-            f"Movie '{title}' is already in the user's watched list."
-        )
-
     return await add_movie(
         user_id=user_id,
         movie_id=movie_id,
@@ -42,28 +32,18 @@ async def remove_from_watched(
     user_id: str,
     movie_id: str,
 ) -> None:
-    movie_exists = await exists(
+    deleted = await remove_movie(
         user_id=user_id,
         movie_id=movie_id,
     )
-
-    if not movie_exists:
-        raise ValueError(
-            "Movie is not in the user's watched list."
-        )
-
-    await remove_movie(
-        user_id=user_id,
-        movie_id=movie_id,
-    )
+    if not deleted:
+        raise ValueError("Movie is not in the user's watched list.")
 
 
 async def get_watched(
     user_id: str,
 ) -> list[WatchedMovie]:
-    return await list_movies(
-        user_id=user_id,
-    )
+    return await list_movies(user_id=user_id)
 
 
 async def is_in_watched(

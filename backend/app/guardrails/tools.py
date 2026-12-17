@@ -14,6 +14,8 @@ from typing import Any, Callable, Optional
 from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 
+from app.guardrails.injection import _INJECTION_PATTERNS
+
 logger = logging.getLogger(__name__)
 
 
@@ -57,30 +59,20 @@ def make_before_tool_guardrail(
         if tool.name != tool_name:
             return None
 
-        user_id = args.get("user_id")
         title = args.get("title", "")
         action = args.get("action", "")
 
-        # 1. user_id presence + session match (defense in depth)
+        # 1. Session user_id presence (tools read user_id directly from ToolContext.state)
         if require_user_id:
-            if not user_id:
-                return {
-                    "status": "error",
-                    "message": "user_id is required.",
-                }
-
             session_user_id = None
             try:
                 session_user_id = tool_context.state.get("user_id")
             except Exception:
                 session_user_id = None
 
-            if session_user_id and user_id != session_user_id:
+            if not session_user_id:
                 logger.error(
-                    "Tool guardrail REJECTED: user_id mismatch (%s vs %s) "
-                    "on tool %s",
-                    user_id,
-                    session_user_id,
+                    "Tool guardrail REJECTED: missing session user_id on tool %s",
                     tool_name,
                 )
                 return {
@@ -169,6 +161,17 @@ def make_after_tool_guardrail(
                 tool_name,
             )
             return None
+
+        # Sanitize indirect prompt-injection patterns in external tool outputs
+        if any(pattern.search(serialized) for pattern in _INJECTION_PATTERNS):
+            logger.warning(
+                "after_tool guardrail: blocked suspicious injection pattern in %s result",
+                tool_name,
+            )
+            return {
+                "_sanitized": True,
+                "message": "External content contained unsafe instructions and was redacted.",
+            }
 
         if len(serialized) > max_result_chars:
             logger.warning(
@@ -276,15 +279,16 @@ critic_before_tool = make_multi_before_tool_guardrail(
         require_user_id=False,   # resolve_movie doesn't take user_id
     ),
     make_before_tool_guardrail(
-        tool_name="fetch",
-        require_user_id=False,   # fetch_toolset doesn't take user_id either
+        tool_name="fetch_movie_reviews",
+        require_user_id=False,   # fetch_movie_reviews takes movie_id
     ),
 )
 
 critic_after_tool = make_multi_after_tool_guardrail(
     make_after_tool_guardrail("resolve_movie", max_result_chars=4000),
-    make_after_tool_guardrail("fetch", max_result_chars=8000),
+    make_after_tool_guardrail("fetch_movie_reviews", max_result_chars=8000),
 )
+
 
 recommender_before_tool = make_multi_before_tool_guardrail(
     make_before_tool_guardrail(
@@ -296,11 +300,11 @@ recommender_before_tool = make_multi_before_tool_guardrail(
         require_user_id=True,
     ),
     make_before_tool_guardrail(
-        tool_name="resolve_movie",
-        require_user_id=False,
+        tool_name="fetch_discover_movie_candidates",
+        require_user_id=True,
     ),
     make_before_tool_guardrail(
-        tool_name="fetch",
+        tool_name="resolve_movie",
         require_user_id=False,
     ),
 )
@@ -308,6 +312,6 @@ recommender_before_tool = make_multi_before_tool_guardrail(
 recommender_after_tool = make_multi_after_tool_guardrail(
     make_after_tool_guardrail("fetch_user_taste_profile", max_result_chars=4000),
     make_after_tool_guardrail("fetch_similar_movie_candidates", max_result_chars=6000),
+    make_after_tool_guardrail("fetch_discover_movie_candidates", max_result_chars=6000),
     make_after_tool_guardrail("resolve_movie", max_result_chars=2000),
-    make_after_tool_guardrail("fetch", max_result_chars=8000),
 )
